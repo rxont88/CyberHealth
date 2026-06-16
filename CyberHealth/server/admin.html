@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Панель управления CyberHealth</title>
+    <style>
+        :root {
+            --bg: #f3f4f6;
+            --side: #ffffff;
+            --accent: #2563eb;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --warning: #ca8a04;
+            --border: #e5e7eb;
+        }
+
+        * { box-sizing: border-box; }
+        body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); margin: 0; height: 100vh; color: #1f2937; overflow: hidden; }
+
+        .tabs { display: flex; background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
+        .tab-btn { padding: 14px 24px; background: none; border: none; cursor: pointer; font-weight: 600; color: #6b7280; border-bottom: 3px solid transparent; transition: all .2s; font-size: 14px; }
+        .tab-btn:hover { color: #374151; background: #f9fafb; }
+        .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); background: #eff6ff; }
+
+        .tab-panel { display: none; height: calc(100vh - 51px); overflow: hidden; }
+        .tab-panel.active { display: block; }
+
+        /* ПАРСЕР */
+        .parser-layout { display: flex; height: 100%; }
+        .parser-sidebar { width: 400px; background: var(--side); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow-y: auto; }
+        .import-box { padding: 20px; border-bottom: 1px solid var(--border); background: #f9fafb; }
+        .import-box h3 { margin: 0 0 12px 0; font-size: 13px; text-transform: uppercase; color: #6b7280; letter-spacing: .05em; }
+        .url-input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; font-size: 14px; }
+        .btn { padding: 10px 16px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; transition: opacity .2s; }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-sm { padding: 6px 10px; font-size: 12px; }
+        .btn:hover { opacity: .9; }
+        .list-container { flex-grow: 1; padding: 16px; overflow-y: auto; }
+        .list-header { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+        .article-item { padding: 14px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; border: 1px solid transparent; transition: all .15s; display: flex; justify-content: space-between; align-items: center; background: #fff; }
+        .article-item:hover { border-color: var(--accent); box-shadow: 0 2px 4px rgba(0,0,0,.05); }
+        .article-item.active { background: #eff6ff; border-color: var(--accent); }
+        .badge { font-size: 10px; padding: 2px 8px; border-radius: 99px; text-transform: uppercase; font-weight: 700; }
+        .status-pending { background: #fef3c7; color: var(--warning); }
+        .status-approved { background: #dcfce7; color: var(--success); }
+        .btn-delete { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #fecaca; background: #fff; cursor: pointer; color: #dc2626; display: flex; align-items: center; justify-content: center; margin-left: 8px; transition: .2s; font-size: 16px; }
+        .btn-delete:hover { background: var(--danger); color: white; }
+
+        .editor-panel { flex-grow: 1; padding: 32px; overflow-y: auto; display: none; }
+        .editor-panel.active { display: block; }
+        .main-title-input { width: 100%; padding: 14px; font-size: 22px; font-weight: 800; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 24px; outline-color: var(--accent); }
+        .section-card { background: white; border: 1px solid var(--border); padding: 20px; border-radius: 12px; margin-bottom: 16px; position: relative; }
+        .field-label { font-size: 11px; font-weight: 700; color: #9ca3af; text-transform: uppercase; margin-bottom: 6px; display: block; }
+        .subtitle-input { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 12px; font-weight: 600; font-size: 14px; }
+        .details-textarea { width: 100%; min-height: 120px; border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
+        .bottom-actions { position: sticky; bottom: 0; z-index: 50; background: #f3f4f6; padding: 16px 0; border-top: 1px solid var(--border); display: flex; gap: 12px; }
+
+        /* РЕДАКТОР САЙТА */
+        .cms-layout { display: flex; height: 100%; }
+        .cms-left { width: 55%; min-width: 0; background: #fff; border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+        .cms-left-header { padding: 12px 16px; border-bottom: 1px solid var(--border); background: #f9fafb; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+        .cms-left-header h3 { margin: 0; font-size: 14px; text-transform: uppercase; color: #6b7280; letter-spacing: .05em; }
+        .cms-pages-list { display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; max-height: none; padding: 10px 12px; border-bottom: 1px solid var(--border); background: #fff; flex-shrink: 0; }
+        .cms-page-chip { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border); cursor: pointer; font-size: 12px; white-space: nowrap; transition: .15s; background: #fff; }
+        .cms-page-chip:hover { background: #eff6ff; border-color: var(--accent); }
+        .cms-page-chip.active { background: #eff6ff; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+        .cms-blocks-area { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px; }
+
+        .cms-right { width: 45%; min-width: 0; display: flex; flex-direction: column; background: #f3f4f6; }
+        .cms-preview-header { padding: 12px 16px; border-bottom: 1px solid var(--border); background: #fff; display: flex; justify-content: space-between; align-items: center; }
+        .cms-preview-header h3 { margin: 0; font-size: 14px; text-transform: uppercase; color: #6b7280; letter-spacing: .05em; }
+        .cms-preview-frame { flex-grow: 1; border: none; width: 100%; height: 100%; }
+
+        .block-item { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; position: relative; transition: box-shadow .2s, border-color .2s; }
+        .block-item:hover { box-shadow: 0 2px 10px rgba(15,23,42,.07); border-color:#cbd5e1; }
+        .block-item.system { background: #f9fafb; border-style: dashed; opacity: .85; }
+        .block-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .block-type { font-size: 10px; text-transform: uppercase; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #e0e7ff; color: #4338ca; }
+        .block-type.section { background: #dbeafe; color: #1e40af; }
+        .block-type.warning { background: #fef3c7; color: #92400e; }
+        .block-type.list { background: #dcfce7; color: #166534; }
+        .block-type.heading { background: #f3e8ff; color: #6b21a8; }
+        .block-type.card { background: #ecfdf5; color: #065f46; }
+        .block-actions { display: flex; gap: 6px; }
+        .block-actions button { background: #f3f4f6; border: none; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 7px; cursor: pointer; color: #6b7280; font-size: 12px; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+        .block-actions button:hover { background: #e5e7eb; color: #374151; }
+        .block-actions button:disabled { cursor: default; }
+        .block-preview { font-size: 14px; color: #374151; line-height: 1.5; }
+        .block-preview h4 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+        .block-preview p { margin: 0; white-space: pre-wrap; }
+
+        .cms-toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; padding: 0 4px; }
+        .empty-state { text-align: center; padding: 40px 20px; color: #9ca3af; }
+
+        /* МОДАЛКИ */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 200; display: none; align-items: center; justify-content: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-overlay.drawer { align-items: flex-start; justify-content: flex-end; padding: 68px 24px 24px; background: rgba(15,23,42,.18); }
+        .modal { background: #fff; border-radius: 16px; width: 90%; max-width: 600px; max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(15,23,42,.22); }
+        .modal-overlay.drawer .modal { width: min(520px, calc(100vw - 48px)); max-height: calc(100vh - 92px); }
+        .modal-wide { max-width: 900px; }
+        .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { margin: 0; font-size: 18px; }
+        .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #9ca3af; width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+        .modal-close:hover { background: #f3f4f6; color: #374151; }
+        .modal-body { padding: 20px 24px; overflow-y: auto; flex-grow: 1; }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 12px; font-weight: 600; color: #6b7280; text-transform: uppercase; margin-bottom: 6px; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; }
+        .form-group textarea { min-height: 140px; resize: vertical; line-height: 1.5; }
+        #modal-block .form-group textarea { min-height: 220px; }
+        .code-editor { width: 100%; min-height: 400px; font-family: 'Courier New', monospace; font-size: 13px; line-height: 1.4; }
+        .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+        .modal-footer-info { color: #9ca3af; font-size: 12px; flex-grow: 1; display: flex; align-items: center; }
+
+        .article-select-item { padding: 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: .15s; }
+        .article-select-item:hover { border-color: var(--accent); background: #eff6ff; }
+        .article-select-item strong { display: block; margin-bottom: 4px; }
+        .section-select-item { padding: 10px 12px; margin-left: 16px; border: 1px solid #e5e7eb; border-radius: 6px; margin-bottom: 6px; cursor: pointer; font-size: 13px; color: #4b5563; transition: .15s; }
+        .section-select-item:hover { border-color: var(--accent); background: #eff6ff; }
+        .section-select-item input[type=checkbox] { cursor: pointer; margin-right: 8px; vertical-align: middle; }
+
+        .badge-group { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+        .counter { font-size: 12px; color: #6b7280; }
+
+        .hint { font-size: 12px; color: #6b7280; margin-top: 4px; }
+        .cms-status { font-size: 12px; color: #16a34a; margin-left: 10px; opacity: 0; transition: opacity .2s; }
+        .cms-status.active { opacity: 1; }
+        .dashboard { padding: 24px; overflow:auto; height:100%; }
+        .stat-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap:16px; margin-bottom:24px; }
+        .stat-card { background:#fff; border:1px solid var(--border); border-radius:14px; padding:18px; }
+        .stat-card strong { display:block; font-size:28px; color:#111827; margin-top:6px; }
+        .stat-card small { display:block; color:#6b7280; margin-top:4px; font-size:12px; }
+        .data-table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+        .data-table th,.data-table td { padding:10px 12px; border-bottom:1px solid var(--border); text-align:left; font-size:13px; vertical-align:top; }
+        .data-table th { background:#f9fafb; color:#6b7280; text-transform:uppercase; font-size:11px; }
+        body.dark { --bg:#0f172a; --side:#111827; --border:#334155; color:#e5e7eb; }
+        body.dark .tabs, body.dark .cms-left-header, body.dark .cms-pages-list, body.dark .cms-preview-header, body.dark .article-item, body.dark .block-item, body.dark .modal, body.dark .stat-card, body.dark .data-table { background:#111827; color:#e5e7eb; }
+        body.dark input, body.dark textarea, body.dark select { background:#0f172a; color:#e5e7eb; border-color:#334155; }
+        body.dark .data-table th { background:#0f172a; }
+        body.dark .stat-card strong { color:#f8fafc; }
+
+        /* Исправленная тёмная тема админки */
+        body.dark { background:#0b1220; color:#e5e7eb; --bg:#0b1220; --side:#111827; --border:#334155; }
+        body.dark .tabs { background:#0f172a; border-color:#334155; }
+        body.dark .tab-btn { color:#94a3b8; }
+        body.dark .tab-btn:hover { color:#e5e7eb; background:#1e293b; }
+        body.dark .tab-btn.active { color:#60a5fa; background:#111827; border-bottom-color:#3b82f6; }
+        body.dark .parser-sidebar,
+        body.dark .editor-panel,
+        body.dark .cms-left,
+        body.dark .cms-right,
+        body.dark .dashboard { background:#0b1220; color:#e5e7eb; }
+        body.dark .import-box,
+        body.dark .cms-left-header,
+        body.dark .cms-pages-list,
+        body.dark .cms-preview-header,
+        body.dark .bottom-actions { background:#111827; border-color:#334155; }
+        body.dark .list-header,
+        body.dark .cms-left-header h3,
+        body.dark .cms-preview-header h3,
+        body.dark .import-box h3 { color:#cbd5e1; }
+        body.dark .article-item,
+        body.dark .section-card,
+        body.dark .block-item,
+        body.dark .modal,
+        body.dark .stat-card,
+        body.dark .data-table { background:#111827 !important; color:#e5e7eb !important; border-color:#334155 !important; }
+        body.dark .article-item:hover,
+        body.dark .block-item:hover { border-color:#3b82f6 !important; box-shadow:0 0 0 1px rgba(59,130,246,.25); }
+        body.dark .article-item.active { background:#172554 !important; border-color:#3b82f6 !important; }
+        body.dark input,
+        body.dark textarea,
+        body.dark select,
+        body.dark .url-input,
+        body.dark .main-title-input,
+        body.dark .subtitle-input,
+        body.dark .details-textarea { background:#0f172a !important; color:#f8fafc !important; border-color:#334155 !important; }
+        body.dark input::placeholder,
+        body.dark textarea::placeholder { color:#64748b !important; }
+        body.dark .field-label,
+        body.dark .hint,
+        body.dark .counter { color:#94a3b8 !important; }
+        body.dark .cms-page-chip { background:#0f172a !important; color:#cbd5e1 !important; border-color:#334155 !important; }
+        body.dark .cms-page-chip:hover { background:#1e293b !important; color:#f8fafc !important; border-color:#3b82f6 !important; }
+        body.dark .cms-page-chip.active { background:#1d4ed8 !important; color:white !important; border-color:#60a5fa !important; }
+        body.dark .block-preview,
+        body.dark .block-preview h4,
+        body.dark .block-preview p { color:#e5e7eb !important; }
+        body.dark .block-preview p { color:#cbd5e1 !important; }
+        body.dark .block-actions button { background:#1e293b !important; color:#e5e7eb !important; }
+        body.dark .block-actions button:hover { background:#334155 !important; color:white !important; }
+        body.dark .btn-delete { background:#1e293b; border-color:#7f1d1d; color:#fca5a5; }
+        body.dark .data-table th { background:#0f172a !important; color:#cbd5e1 !important; }
+        body.dark .data-table td { color:#e5e7eb !important; border-color:#334155 !important; }
+        body.dark .stat-card strong { color:#f8fafc !important; }
+
+    </style>
+</head>
+<body>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('parser')">Парсер статей</button>
+    <button class="tab-btn" onclick="switchTab('cms')">Редактор сайта</button>
+    <button class="tab-btn" onclick="switchTab('stats')">Статистика</button>
+    <button class="tab-btn" onclick="switchTab('history')">История и логи</button>
+    <div style="margin-left:auto;display:flex;gap:8px;align-items:center;padding-right:12px">
+        <button class="btn btn-sm" onclick="toggleAdminTheme()" style="background:#f3f4f6;color:#374151">🌙 Тема</button>
+        <button class="btn btn-sm" onclick="logout()" style="background:#fee2e2;color:#b91c1c">Выйти</button>
+    </div>
+</div>
+
+<div id="tab-parser" class="tab-panel active">
+    <div class="parser-layout">
+        <aside class="parser-sidebar">
+            <div class="import-box">
+                <h3>Быстрый импорт</h3>
+                <input type="text" id="quick-url" class="url-input" placeholder="Вставьте ссылку на статью...">
+                <button onclick="runQuickParse()" class="btn btn-primary" style="width:100%">Спарсить данные</button>
+            </div>
+            <div class="list-container">
+                <div class="list-header">Список статей</div>
+                <input id="article-search" class="url-input" placeholder="Поиск..." oninput="renderArticleList()">
+                <select id="article-status-filter" class="url-input" onchange="renderArticleList()">
+                    <option value="all">Все статусы</option>
+                    <option value="draft">Черновик</option>
+                    <option value="pending">Ожидает</option>
+                    <option value="approved">Опубликовано</option>
+                    <option value="rejected">Отклонено</option>
+                    <option value="archived">Архив</option>
+                </select>
+                <div id="article-list"></div>
+            </div>
+        </aside>
+        <div class="editor-panel" id="editor-panel">
+            <div class="editor-content">
+                <input type="text" id="edit-title" class="main-title-input" placeholder="Заголовок статьи">
+                <div style="display:flex;gap:12px;align-items:center;margin-bottom:18px">
+                    <select id="edit-status" class="url-input" style="max-width:220px;margin:0">
+                        <option value="draft">Черновик</option>
+                        <option value="pending">Ожидает проверки</option>
+                        <option value="approved">Опубликовано</option>
+                        <option value="rejected">Отклонено</option>
+                        <option value="archived">Архив</option>
+                    </select>
+                    <select id="article-target-page" class="url-input" style="max-width:280px;margin:0"></select>
+                    <button class="btn btn-warning" onclick="insertArticleToPage()">Вставить в раздел сайта</button>
+                </div>
+                <div id="edit-sections"></div>
+                <div class="bottom-actions">
+                    <button class="btn btn-success" onclick="saveArticle()">Сохранить статью</button>
+                    <button onclick="closeEditor()" style="background:none; border:none; color:#6b7280; cursor:pointer; font-size:14px">Отмена</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="tab-cms" class="tab-panel">
+    <div class="cms-layout">
+        <div class="cms-left">
+            <div class="cms-left-header">
+                <h3>Блоки страницы <span id="cms-status" class="cms-status"></span></h3>
+                <div class="cms-toolbar" style="margin:0;padding:0">
+                    <button class="btn btn-primary btn-sm" onclick="openBlockModal()">+ Блок</button>
+                    <button class="btn btn-warning btn-sm" onclick="openParseModal()">Из парсера</button>
+                    <button class="btn btn-success btn-sm" onclick="publishPage()">Опубликовать</button>
+                    <button class="btn btn-sm" style="background:#374151;color:#fff" onclick="convertSourceToBlocks()">Загрузить текст</button>
+                    <button class="btn btn-sm" style="background:#fee2e2;color:#b91c1c" onclick="clearPageBlocks()">Отменить черновик</button>
+                </div>
+            </div>
+            <div class="cms-pages-list" id="pages-list"></div>
+            <div class="cms-blocks-area" id="cms-blocks-area"></div>
+        </div>
+        <div class="cms-right">
+            <div class="cms-preview-header">
+                <h3>Предпросмотр страницы</h3>
+                <button class="btn btn-sm" style="background:#f3f4f6;color:#374151" onclick="refreshPreview()">Обновить</button>
+            </div>
+            <iframe class="cms-preview-frame" id="preview-frame" src="about:blank"></iframe>
+        </div>
+    </div>
+</div>
+
+<div id="tab-stats" class="tab-panel">
+    <div class="dashboard">
+        <h2>Статистика проекта</h2>
+        <div id="stats-content">Загрузка...</div>
+    </div>
+</div>
+
+<div id="tab-history" class="tab-panel">
+    <div class="dashboard">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px">
+            <h2 style="margin:0">История и логи</h2>
+            <button class="btn btn-warning btn-sm" onclick="undoLastChange()">Отменить последнее изменение</button>
+            <button class="btn btn-primary btn-sm" onclick="exportData('articles')">Экспорт статей</button>
+            <button class="btn btn-primary btn-sm" onclick="exportData('cms')">Экспорт CMS</button>
+            <button class="btn btn-primary btn-sm" onclick="exportData('all')">Экспорт всего</button>
+            <button class="btn btn-success btn-sm" onclick="createBackup()">Backup базы</button>
+        </div>
+        <div id="history-content">Загрузка...</div>
+    </div>
+</div>
+
+<!-- Модалка блока -->
+<div class="modal-overlay drawer" id="modal-block">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="modal-block-title">Блок контента</h3>
+            <button class="modal-close" onclick="closeModal('modal-block')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Тип блока</label>
+                <select id="block-type" onchange="scheduleBlockAutosave()">
+                    <option value="section" selected>Секция (заголовок + текст)</option>
+                    <option value="heading">Заголовок (H1)</option>
+                    <option value="h2">Подзаголовок (H2)</option>
+                    <option value="text">Обычный текст</option>
+                    <option value="warning">Блок предупреждения</option>
+                    <option value="list">Список</option>
+                    <option value="card">Карточка</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Заголовок блока</label>
+                <input type="text" id="block-title" placeholder="Введите заголовок..." oninput="scheduleBlockAutosave()">
+            </div>
+            <div class="form-group">
+                <label>Текст / Содержимое</label>
+                <textarea id="block-content" placeholder="Введите текст..." oninput="scheduleBlockAutosave()"></textarea>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" style="background:#f3f4f6;color:#374151" onclick="closeModal('modal-block')">Отмена</button>
+            <button class="btn btn-success" onclick="saveBlock()">Сохранить блок</button>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка из парсера -->
+<div class="modal-overlay" id="modal-parse">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Выберите блоки для вставки</h3>
+            <button class="modal-close" onclick="closeModal('modal-parse')">&times;</button>
+        </div>
+        <div class="modal-body" id="parse-list"></div>
+        <div class="modal-footer" style="justify-content:space-between">
+            <span class="counter" id="selected-counter">Выбрано: 0</span>
+            <div style="display:flex;gap:10px">
+                <button class="btn" style="background:#f3f4f6;color:#374151" onclick="closeModal('modal-parse')">Отмена</button>
+                <button class="btn btn-success" onclick="insertSelectedSections()">Добавить выбранные</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка редактора кода -->
+<div class="modal-overlay" id="modal-code">
+    <div class="modal modal-wide">
+        <div class="modal-header">
+            <h3 id="modal-code-title">Текст страницы</h3>
+            <button class="modal-close" onclick="closeModal('modal-code')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label>Страница</label>
+                <p class="hint" id="code-filename" style="margin:0"></p>
+            </div>
+            <div class="form-group">
+                <label>Редактируйте текст страницы. Используйте форматирование:</label>
+                <p class="hint">## Заголовок, ### Подзаголовок, - элемент списка, [WARNING]...[/WARNING] для предупреждений, [INFO]...[/INFO], [TIP]...[/TIP]</p>
+                <textarea id="code-editor" class="code-editor" spellcheck="false"></textarea>
+            </div>
+            <p class="hint">После сохранения изменения записываются в CMS-базу и видны на сайте сразу. Пересборка React не требуется.</p>
+        </div>
+        <div class="modal-footer" style="justify-content:space-between">
+            <span class="modal-footer-info">Текст автоматически обернется в разметку страницы</span>
+            <div style="display:flex;gap:10px">
+                <button class="btn" style="background:#f3f4f6;color:#374151" onclick="closeModal('modal-code')">Отмена</button>
+                <button class="btn btn-success" onclick="saveCode()">Сохранить страницу</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let statsTimer = null;
+function switchTab(name) {
+    clearInterval(statsTimer);
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    const labels = {parser:'Парсер', cms:'Редактор', stats:'Статистика', history:'История'};
+    document.querySelectorAll('.tab-btn').forEach(b => {
+        if (b.textContent.includes(labels[name])) b.classList.add('active');
+    });
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+    if (name === 'parser') loadList();
+    if (name === 'cms') loadPages();
+    if (name === 'stats') { loadStats(); statsTimer = setInterval(loadStats, 3000); }
+    if (name === 'history') loadHistory();
+}
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+function showCmsStatus(text) {
+    const el = document.getElementById('cms-status');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('active');
+    clearTimeout(showCmsStatus._timer);
+    showCmsStatus._timer = setTimeout(() => el.classList.remove('active'), 2500);
+}
+function toggleAdminTheme() {
+    document.body.classList.toggle('dark');
+    localStorage.setItem('admin-theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+}
+if (localStorage.getItem('admin-theme') === 'dark') document.body.classList.add('dark');
+async function logout() { await fetch('/api/logout', {method:'POST'}); location.href='/login'; }
+function refreshPreview() {
+    const f = document.getElementById('preview-frame');
+    if (currentPage) {
+        f.src = 'about:blank';
+        setTimeout(() => {
+            f.src = '/' + currentPage.slug + '?cms_preview=1&t=' + Date.now();
+        }, 100);
+    }
+}
+
+/* ===== ПАРСЕР ===== */
+let currentArticle = null;
+let articleCache = [];
+const statusLabels = {draft:'Черновик', pending:'Ожидает', approved:'Опубликовано', rejected:'Отклонено', archived:'Архив'};
+
+async function loadList() {
+    const res = await fetch('/api/admin/articles', {credentials:'include'});
+    articleCache = await res.json();
+    renderArticleList();
+}
+
+function renderArticleList() {
+    const q = (document.getElementById('article-search')?.value || '').toLowerCase();
+    const st = document.getElementById('article-status-filter')?.value || 'all';
+    const data = articleCache.filter(a =>
+        (!q || (a.title || '').toLowerCase().includes(q)) && (st === 'all' || a.status === st)
+    );
+    document.getElementById('article-list').innerHTML = data.map(art => {
+        const statusRus = statusLabels[art.status] || art.status || 'Ожидает';
+        const statusClass = art.status === 'approved' ? 'status-approved' : 'status-pending';
+        return `<div class="article-item ${currentArticle && currentArticle.id === art.id ? 'active' : ''}" onclick="openEditor(${art.id})">
+            <div style="flex-grow:1;min-width:0">
+                <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;margin-bottom:4px">${art.title}</strong>
+                <span class="badge ${statusClass}">${statusRus}</span>
+            </div>
+            <button class="btn-delete" onclick="deleteArticle(event, ${art.id})">&times;</button>
+        </div>`;
+    }).join('');
+}
+
+async function openEditor(id) {
+    const res = await fetch('/api/admin/article/' + id, {credentials:'include'});
+    currentArticle = await res.json();
+    document.getElementById('editor-panel').classList.add('active');
+    document.getElementById('edit-title').value = currentArticle.title;
+    document.getElementById('edit-status').value = currentArticle.status || 'pending';
+    await loadPagesForArticleTarget();
+    renderSections();
+    loadList();
+}
+
+function renderSections() {
+    const container = document.getElementById('edit-sections');
+    container.innerHTML = "";
+    currentArticle.sections.forEach((sec, index) => {
+        const div = document.createElement('div');
+        div.className = 'section-card';
+        div.innerHTML = `
+            <button onclick="removeSection(${index})" style="position:absolute;right:15px;top:15px;border:none;background:none;cursor:pointer;color:#9ca3af;font-size:13px">Удалить блок</button>
+            <span class="field-label">Подзаголовок</span>
+            <input type="text" class="subtitle-input" value="${sec.subtitle}" oninput="currentArticle.sections[${index}].subtitle=this.value">
+            <span class="field-label">Текст</span>
+            <textarea class="details-textarea" oninput="currentArticle.sections[${index}].details=this.value">${sec.details}</textarea>`;
+        container.appendChild(div);
+    });
+}
+
+async function saveArticle() {
+    currentArticle.title = document.getElementById('edit-title').value;
+    currentArticle.status = document.getElementById('edit-status').value;
+    await fetch('/api/admin/save_full', {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify(currentArticle)});
+    alert("Сохранено!"); loadList();
+}
+
+async function deleteArticle(e, id) { e.stopPropagation(); if(!confirm("Удалить?")) return; await fetch('/api/admin/article/' + id, {method:'DELETE', credentials:'include'}); if(currentArticle && currentArticle.id===id) closeEditor(); loadList(); }
+async function runQuickParse() {
+    const input = document.getElementById('quick-url');
+    const btn = input.nextElementSibling;
+    const url = input.value.trim();
+    if (!url) { alert('Вставьте ссылку на статью'); return; }
+    btn.disabled = true;
+    btn.textContent = 'Парсинг...';
+    try {
+        const res = await fetch('/api/admin/quick-parse', {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({url})});
+        const data = await res.json();
+        if (data.error) {
+            alert('Ошибка парсинга: ' + data.error);
+            return;
+        }
+        await loadList();
+        if(data.id) openEditor(data.id);
+    } catch (e) {
+        alert('Ошибка сети или сервера при парсинге');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Спарсить данные';
+    }
+}
+function removeSection(i) { currentArticle.sections.splice(i,1); renderSections(); }
+function closeEditor() { document.getElementById('editor-panel').classList.remove('active'); currentArticle=null; loadList(); }
+
+async function loadPagesForArticleTarget() {
+    const res = await fetch('/api/cms/pages', {credentials:'include'});
+    const data = await res.json();
+    const select = document.getElementById('article-target-page');
+    select.innerHTML = data.map(p => `<option value="${p.id}">${p.title || p.slug}</option>`).join('');
+}
+
+async function insertArticleToPage() {
+    if (!currentArticle) return;
+    const pageId = Number(document.getElementById('article-target-page').value);
+    if (!pageId) { alert('Выберите раздел'); return; }
+    for (let i = 0; i < currentArticle.sections.length; i++) {
+        const sec = currentArticle.sections[i];
+        await fetch('/api/admin/cms/blocks', {
+            method:'POST', credentials:'include', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+                page_id: pageId,
+                title: sec.subtitle || currentArticle.title,
+                content: sec.details || '',
+                block_type: 'section',
+                sort_order: 1000 + i,
+                source_article_id: currentArticle.id,
+                source_section_id: sec.id
+            })
+        });
+    }
+    alert('Статья вставлена в черновик выбранного раздела. Откройте «Редактор сайта», проверьте предпросмотр и нажмите «Опубликовать».');
+}
+
+/* ===== CMS ===== */
+let pages = [];
+let currentPage = null;
+let currentBlocks = [];
+let editingBlockId = null;
+
+async function loadPages() {
+    const res = await fetch('/api/cms/pages', {credentials:'include'});
+    pages = await res.json();
+    document.getElementById('pages-list').innerHTML = pages.map(p => `
+        <div class="cms-page-chip ${currentPage && currentPage.id === p.id ? 'active' : ''}" onclick="selectPage(${p.id})">
+            ${p.title || p.slug}
+        </div>
+    `).join('');
+    if (!currentPage && pages.length) selectPage(pages[0].id);
+}
+
+async function selectPage(id) {
+    const page = pages.find(p => p.id === id);
+    if (!page) return;
+    currentPage = page;
+    loadPages();
+
+    const res = await fetch('/api/admin/cms/pages/' + page.slug + '/blocks', {credentials:'include'});
+    const data = await res.json();
+    currentBlocks = data.blocks || [];
+    renderBlocks();
+
+    document.getElementById('preview-frame').src = '/' + page.slug + '?cms_preview=1&t=' + Date.now();
+}
+
+function renderBlocks() {
+    const editor = document.getElementById('cms-blocks-area');
+    if (!currentPage) {
+        editor.innerHTML = '<div class="empty-state"><p>Выберите страницу</p></div>';
+        return;
+    }
+
+    const typeLabels = { section: 'Секция', heading: 'Заголовок H1', h2: 'Подзаголовок H2', text: 'Текст', warning: 'Предупреждение', list: 'Список', card: 'Карточка' };
+
+    let html = '';
+
+    if (currentBlocks.length === 0) {
+        html += '<div style="padding:20px 0;color:#6b7280;font-size:14px">' +
+            '<p style="margin-bottom:12px">На странице <strong>"' + (currentPage.title || currentPage.slug) + '"</strong> пока нет блоков.</p>' +
+            '<p style="margin-bottom:16px">Справа - как страница выглядит сейчас. Чтобы редактировать текст, добавьте блоки.</p>' +
+            '<button class="btn btn-primary" onclick="openBlockModal()">+ Добавить первый блок</button> ' +
+            '<button class="btn btn-warning" onclick="openParseModal()">Из парсера</button>' +
+            '</div>';
+    } else {
+        html += currentBlocks.map((b, idx) => {
+            const typeLabel = typeLabels[b.block_type] || b.block_type;
+            const typeClass = b.block_type === 'section' ? 'section' : b.block_type === 'warning' ? 'warning' : b.block_type === 'list' ? 'list' : b.block_type === 'heading' ? 'heading' : b.block_type === 'card' ? 'card' : '';
+            return '<div class="block-item">' +
+                '<div class="block-header">' +
+                    '<span class="block-type ' + typeClass + '">' + typeLabel + '</span>' +
+                    '<div class="block-actions">' +
+                        '<button onclick="moveBlock(' + idx + ',-1)" title="Вверх" ' + (idx===0?'disabled style="opacity:.3"':'') + '>↑</button>' +
+                        '<button onclick="moveBlock(' + idx + ',1)" title="Вниз" ' + (idx===currentBlocks.length-1?'disabled style="opacity:.3"':'') + '>↓</button>' +
+                        '<button onclick="editBlock(' + b.id + ')" title="Редактировать">✎</button>' +
+                        '<button onclick="deleteBlock(' + b.id + ')" title="Удалить" style="color:var(--danger)">×</button>' + 
+                    '</div>' +
+                '</div>' +
+                '<div class="block-preview">' +
+                    (b.title ? '<h4>' + b.title + '</h4>' : '') +
+                    '<p>' + (b.content || '').substring(0, 300) + ((b.content || '').length > 300 ? '...' : '') + '</p>' +
+                '</div>' +
+            '</div>';
+        }).join('');
+    }
+
+    editor.innerHTML = html;
+}
+
+function openBlockModal(blockId) {
+    editingBlockId = blockId || null;
+    document.getElementById('modal-block-title').textContent = blockId ? 'Редактировать блок' : 'Новый блок';
+    if (blockId) {
+        const b = currentBlocks.find(x => x.id === blockId);
+        document.getElementById('block-type').value = b.block_type || 'text';
+        document.getElementById('block-title').value = b.title || '';
+        document.getElementById('block-content').value = b.content || '';
+    } else {
+        document.getElementById('block-type').value = 'section';
+        document.getElementById('block-title').value = '';
+        document.getElementById('block-content').value = '';
+    }
+    document.getElementById('modal-block').classList.add('active');
+}
+function editBlock(id) { openBlockModal(id); }
+let autosaveTimer = null;
+function scheduleBlockAutosave() {
+    if (!editingBlockId) return;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(async () => {
+        const type = document.getElementById('block-type').value;
+        const title = document.getElementById('block-title').value;
+        const content = document.getElementById('block-content').value;
+        const res = await fetch('/api/admin/cms/blocks/' + editingBlockId, {
+            method: 'PUT', credentials: 'include', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({title, content, block_type: type})
+        });
+        if (res.ok) {
+            const b = currentBlocks.find(x => x.id === editingBlockId);
+            if (b) { b.title = title; b.content = content; b.block_type = type; renderBlocks(); }
+            showCmsStatus('Автосохранено в черновик');
+            refreshPreview();
+        }
+    }, 1200);
+}
+
+async function saveBlock() {
+    const type = document.getElementById('block-type').value;
+    const title = document.getElementById('block-title').value;
+    const content = document.getElementById('block-content').value;
+    if (!currentPage) return;
+
+    if (editingBlockId) {
+        await fetch('/api/admin/cms/blocks/' + editingBlockId, {
+            method: 'PUT', credentials: 'include',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({title, content, block_type: type})
+        });
+    } else {
+        await fetch('/api/admin/cms/blocks', {
+            method: 'POST', credentials: 'include',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({page_id: currentPage.id, title, content, block_type: type, sort_order: currentBlocks.length})
+        });
+    }
+    closeModal('modal-block');
+    await selectPage(currentPage.id);
+    showCmsStatus('Сохранено в черновик');
+    refreshPreview();
+}
+
+async function deleteBlock(id) {
+    if (!currentPage) return;
+
+    // Сначала убираем из интерфейса — так кнопка ощущается мгновенной.
+    const before = currentBlocks.slice();
+    currentBlocks = currentBlocks.filter(b => Number(b.id) !== Number(id));
+    renderBlocks();
+
+    const res = await fetch('/api/admin/cms/blocks/' + id + '/delete', {
+        method: 'POST', credentials: 'include'
+    });
+
+    if (!res.ok) {
+        currentBlocks = before;
+        renderBlocks();
+        alert('Не удалось удалить блок: ' + res.status);
+        return;
+    }
+
+    await selectPage(currentPage.id);
+    refreshPreview();
+}
+
+async function moveBlock(idx, dir) {
+    const newIdx = idx + dir;
+    if (newIdx < 0 || newIdx >= currentBlocks.length) return;
+    const ids = currentBlocks.map(b => b.id);
+    const tmp = ids[idx]; ids[idx] = ids[newIdx]; ids[newIdx] = tmp;
+    await fetch('/api/admin/cms/blocks/reorder', {
+        method: 'POST', credentials: 'include',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({page_id: currentPage.id, block_ids: ids})
+    });
+    await selectPage(currentPage.id);
+}
+
+/* ===== РЕДАКТОР КОДА ===== */
+async function openCodeModal() {
+    if (!currentPage) { alert('Сначала выберите страницу'); return; }
+    document.getElementById('modal-code').classList.add('active');
+    document.getElementById('modal-code-title').textContent = 'Код: ' + (currentPage.title || currentPage.slug);
+    document.getElementById('code-editor').value = 'Загрузка...';
+    document.getElementById('code-filename').textContent = currentPage.source_file || '...';
+    
+    const res = await fetch('/api/admin/cms/pages/' + currentPage.slug + '/source', {credentials: 'include'});
+    if (!res.ok) {
+        document.getElementById('code-editor').value = 'Ошибка загрузки: ' + res.status;
+        return;
+    }
+    const data = await res.json();
+    document.getElementById('code-editor').value = data.content;
+    document.getElementById('code-filename').textContent = data.filename;
+}
+
+async function saveCode() {
+    if (!currentPage) return;
+    const content = document.getElementById('code-editor').value;
+    const res = await fetch('/api/admin/cms/pages/' + currentPage.slug + '/source', {
+        method: 'POST', credentials: 'include',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({content})
+    });
+    if (!res.ok) {
+        alert('Ошибка сохранения: ' + res.status);
+        return;
+    }
+    const data = await res.json();
+    alert(data.status + '. ' + (data.note || ''));
+    closeModal('modal-code');
+    await selectPage(currentPage.id);
+    setTimeout(refreshPreview, 300);
+}
+
+async function publishPage() {
+    if (!currentPage) { alert('Сначала выберите страницу'); return; }
+    showCmsStatus('Публикация...');
+    const res = await fetch('/api/admin/cms/pages/' + currentPage.slug + '/publish', {method:'POST', credentials:'include'});
+    if (!res.ok) { alert('Ошибка публикации: ' + res.status); return; }
+    showCmsStatus('Опубликовано');
+    refreshPreview();
+}
+
+async function convertSourceToBlocks() {
+    if (!currentPage) { alert('Сначала выберите страницу'); return; }
+    showCmsStatus('Загрузка...');
+
+    const pageId = currentPage.id;
+    const slug = currentPage.slug;
+    const getRes = await fetch('/api/admin/cms/pages/' + slug + '/source?raw=1', {credentials: 'include'});
+    if (!getRes.ok) { alert('Не удалось загрузить текст: ' + getRes.status); return; }
+    const source = await getRes.json();
+
+    const saveRes = await fetch('/api/admin/cms/pages/' + slug + '/source', {
+        method: 'POST', credentials: 'include',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({content: source.content || ''})
+    });
+    if (!saveRes.ok) { alert('Не удалось создать блоки: ' + saveRes.status); return; }
+
+    await selectPage(pageId);
+    refreshPreview();
+    showCmsStatus('Текст загружен');
+}
+
+async function clearPageBlocks() {
+    if (!currentPage) { alert('Сначала выберите страницу'); return; }
+    if (!confirm('Отменить черновик этой страницы? Опубликованная версия сайта не изменится.')) return;
+    const res = await fetch('/api/admin/cms/pages/' + currentPage.slug + '/blocks', {
+        method: 'DELETE', credentials: 'include'
+    });
+    if (!res.ok) { alert('Ошибка сброса: ' + res.status); return; }
+    await selectPage(currentPage.id);
+    setTimeout(refreshPreview, 300);
+}
+
+/* ===== ВСТАВКА ИЗ ПАРСЕРА ===== */
+let selectedSections = [];
+
+async function openParseModal() {
+    if (!currentPage) { alert('Сначала выберите страницу'); return; }
+    selectedSections = [];
+    updateCounter();
+    document.getElementById('modal-parse').classList.add('active');
+    document.getElementById('parse-list').innerHTML = '<p style="text-align:center;color:#9ca3af">Загрузка...</p>';
+    const res = await fetch('/api/admin/articles', {credentials: 'include'});
+    const data = await res.json();
+    renderParseList(data);
+}
+
+function renderParseList(articles) {
+    const container = document.getElementById('parse-list');
+    if (!articles.length) { container.innerHTML = '<p>Нет спаршенных статей</p>'; return; }
+    container.innerHTML = articles.map((a) => `
+        <div class="article-select-item" onclick="toggleArticleSections(${a.id})">
+            <strong>${a.title}</strong>
+            <span class="badge ${a.status === 'approved' ? 'status-approved' : 'status-pending'}">${a.status === 'approved' ? 'Опубликовано' : 'Ожидает'}</span>
+            <div class="badge-group"><span class="counter">Нажмите, чтобы развернуть секции</span></div>
+            <div id="article-sections-${a.id}" style="display:none;margin-top:10px"></div>
+        </div>
+    `).join('');
+}
+
+async function toggleArticleSections(artId) {
+    const el = document.getElementById('article-sections-' + artId);
+    if (!el) return;
+    if (el.style.display === 'block') { el.style.display = 'none'; return; }
+
+    const res = await fetch('/api/admin/articles/' + artId + '/sections', {credentials: 'include'});
+    const data = await res.json();
+    
+    el.style.display = 'block';
+    el.innerHTML = data.sections.map((s) => `
+        <div class="section-select-item" onclick="event.stopPropagation()">
+            <label style="cursor:pointer;display:block">
+                <input type="checkbox" onchange="toggleSectionSelection(${artId}, ${s.id}, '${escapeHtml(s.subtitle || 'Без заголовка')}', this)">
+                <strong>${s.subtitle || 'Без заголовка'}</strong>
+                <div style="font-size:12px;color:#6b7280;margin-top:2px">${s.details.substring(0, 120)}...</div>
+            </label>
+        </div>
+    `).join('');
+}
+
+function toggleSectionSelection(artId, secId, subtitle, checkbox) {
+    const key = artId + ':' + secId;
+    if (checkbox.checked) {
+        selectedSections.push({artId, secId, subtitle});
+    } else {
+        selectedSections = selectedSections.filter(s => s.artId + ':' + s.secId !== key);
+    }
+    updateCounter();
+}
+
+function updateCounter() {
+    document.getElementById('selected-counter').textContent = 'Выбрано: ' + selectedSections.length;
+}
+
+async function insertSelectedSections() {
+    if (!selectedSections.length) { alert('Выберите хотя бы одну секцию'); return; }
+    if (!currentPage) return;
+
+    for (let i = 0; i < selectedSections.length; i++) {
+        const sec = selectedSections[i];
+        const res = await fetch('/api/admin/articles/' + sec.artId + '/sections', {credentials: 'include'});
+        const data = await res.json();
+        const section = data.sections.find(s => s.id === sec.secId);
+        if (!section) continue;
+
+        await fetch('/api/admin/cms/blocks', {
+            method: 'POST', credentials: 'include',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                page_id: currentPage.id,
+                title: section.subtitle || '',
+                content: section.details || '',
+                block_type: 'section',
+                sort_order: currentBlocks.length + i,
+                source_article_id: sec.artId,
+                source_section_id: sec.secId
+            })
+        });
+    }
+
+    closeModal('modal-parse');
+    selectedSections = [];
+    await selectPage(currentPage.id);
+}
+
+function escapeHtml(text) {
+    return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+
+
+async function loadStats() {
+    const res = await fetch('/api/admin/stats', {credentials:'include'});
+    const s = await res.json();
+    const byStatus = (s.articles.by_status || []).map(x => `<tr><td>${statusLabels[x.status] || x.status}</td><td>${x.count}</td></tr>`).join('');
+    const topPages = (s.views.top_pages || []).map(x => `<tr><td>${x.path}</td><td>${x.views}</td><td>${x.visitors || 0}</td></tr>`).join('');
+    const topContent = (s.views.top_content_pages || []).map(x => `<tr><td>${x.path}</td><td>${x.views}</td><td>${x.visitors || 0}</td></tr>`).join('');
+    document.getElementById('stats-content').innerHTML = `
+        <div class="stat-grid">
+            <div class="stat-card">Уникальных посетителей сайта<strong>${s.views.unique_total || 0}</strong><small>примерно по IP</small></div>
+            <div class="stat-card">Уникальных сегодня<strong>${s.views.unique_today || 0}</strong><small>примерно по IP</small></div>
+            <div class="stat-card">Входов на главную<strong>${s.views.home_views || 0}</strong><small>страница /</small></div>
+            <div class="stat-card">Людей на главной<strong>${s.views.home_unique || 0}</strong><small>уникальные</small></div>
+            <div class="stat-card">Просмотров статей/разделов<strong>${s.views.content_views || 0}</strong><small>все страницы кроме главной</small></div>
+            <div class="stat-card">Людей в статьях/разделах<strong>${s.views.content_unique || 0}</strong><small>уникальные</small></div>
+            <div class="stat-card">Раздел «Новости безопасности»<strong>${s.views.security_news_views || 0}</strong><small>${s.views.security_news_unique || 0} уникальных</small></div>
+            <div class="stat-card">Всего просмотров<strong>${s.views.total}</strong><small>все публичные страницы</small></div>
+            <div class="stat-card">Статей в базе<strong>${s.articles.total}</strong></div>
+            <div class="stat-card">Страниц CMS<strong>${s.cms.pages}</strong></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+            <div><h3>Популярные страницы</h3><table class="data-table"><tr><th>Страница</th><th>Просмотры</th><th>Люди</th></tr>${topPages}</table></div>
+            <div><h3>Популярные статьи/разделы</h3><table class="data-table"><tr><th>Раздел</th><th>Просмотры</th><th>Люди</th></tr>${topContent}</table></div>
+            <div><h3>Статьи по статусам</h3><table class="data-table"><tr><th>Статус</th><th>Кол-во</th></tr>${byStatus}</table></div>
+            <div><h3>CMS</h3><table class="data-table"><tr><th>Показатель</th><th>Кол-во</th></tr><tr><td>Опубликованные блоки</td><td>${s.cms.published_blocks}</td></tr><tr><td>Черновые блоки</td><td>${s.cms.draft_blocks}</td></tr></table></div>
+        </div>`;
+}
+
+
+async function loadHistory() {
+    const res = await fetch('/api/admin/logs', {credentials:'include'});
+    const data = await res.json();
+    const historyRows = data.history.map(h => `<tr><td>${h.created_at}</td><td>${h.page_slug || ''}</td><td>${h.action}</td><td>${h.undone ? 'отменено' : ''}</td></tr>`).join('');
+    const logRows = data.logs.map(l => `<tr><td>${l.created_at}</td><td>${l.category}</td><td>${l.action}</td><td>${l.message || ''}</td></tr>`).join('');
+    document.getElementById('history-content').innerHTML = `
+        <h3>История CMS</h3><table class="data-table"><tr><th>Дата</th><th>Страница</th><th>Действие</th><th>Статус</th></tr>${historyRows}</table>
+        <h3 style="margin-top:24px">Логи администратора</h3><table class="data-table"><tr><th>Дата</th><th>Раздел</th><th>Действие</th><th>Описание</th></tr>${logRows}</table>`;
+}
+
+async function undoLastChange() {
+    const res = await fetch('/api/admin/history/undo', {method:'POST', credentials:'include'});
+    const data = await res.json();
+    alert(data.status === 'undone' ? 'Последнее изменение отменено' : 'Нечего отменять');
+    loadHistory();
+    if (currentPage) selectPage(currentPage.id);
+}
+
+function exportData(kind) {
+    window.open('/api/admin/export/' + kind, '_blank');
+}
+
+async function createBackup() {
+    const res = await fetch('/api/admin/backup', {method:'POST', credentials:'include'});
+    const data = await res.json();
+    alert('Backup создан: ' + data.file);
+    loadHistory();
+}
+
+loadList();
+</script>
+</body>
+</html>

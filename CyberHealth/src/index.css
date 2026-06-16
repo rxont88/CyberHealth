@@ -1,0 +1,44 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+:root {
+  --color-primary: #0ea5e9;
+  --color-primary-dark: #0284c7;
+  --color-danger: #ef4444;
+  --color-warning: #f59e0b;
+  --color-success: #10b981;
+  --color-bg: #ffffff;
+  --color-bg-secondary: #f8fafc;
+  --color-text: #0f172a;
+  --color-text-secondary: #64748b;
+  --color-border: #e2e8f0;
+}
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: 'Inter', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Простая тёмная тема для защиты проекта */
+body.dark {
+  background: #0f172a;
+  color: #e5e7eb;
+}
+body.dark .bg-white { background-color: #111827 !important; }
+body.dark .bg-slate-50 { background-color: #0f172a !important; }
+body.dark .bg-slate-100 { background-color: #1f2937 !important; }
+body.dark .text-slate-900 { color: #f8fafc !important; }
+body.dark .text-slate-800 { color: #f1f5f9 !important; }
+body.dark .text-slate-700 { color: #d1d5db !important; }
+body.dark .text-slate-600 { color: #cbd5e1 !important; }
+body.dark .text-slate-500 { color: #94a3b8 !important; }
+body.dark .border-slate-200 { border-color: #334155 !important; }
+body.dark .hover\:bg-slate-100:hover { background-color: #1f2937 !important; }
+body.dark .bg-gradient-to-b { background-image: linear-gradient(to bottom, #0f172a, #111827) !important; }
